@@ -5,13 +5,13 @@ export const createTransaction = async (req, res) => {
     const { amount, transactionType, description, split } = req.body;
 
     // assuming logged-in user from auth middleware
-    const createdBy = req.user._id;
+    const createdBy = req.user.id;
 
     const splitDetails = [];
 
     for (const item of split) {
-      let user = await User.findOne({ email: item.email });
-
+      let user = await Users.findOne({ email: item.email });
+      console.log(user);
       if (!user) {
         user = await Users.create({
           email: item.email
