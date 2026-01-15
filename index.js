@@ -1,38 +1,53 @@
-const express = require('express');
-const cors = require('cors');
-const mongoose = require('mongoose');
+import express from 'express';
+import dotenv from 'dotenv';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
 
-require('dotenv').config();
+
+import connectToDatabase from './db.js';
+import routes from './src/routes/index.js';
+import { globalErrorHandler, jsonErrorHandler } from './src/middlewares/handleErrors.js';
+import logger from './src/utils/logger.js';
+import { customResponse } from './src/middlewares/customResponse.js';
+
+const PORT = process.env.PORT || 3000;
+
+dotenv.config();
 
 const app = express();
 
-// Middleware
-app.use(cors());
+app.use(cors({
+    origin: function (origin, callback) {
+        // Allow requests with no origin (like mobile apps or curl)
+        if (!origin) return callback(null, true); // Allow requests with no origin (like mobile apps or curl)
+
+        // You can put a whitelist here if needed
+        const allowedOrigins = ['http://localhost:5173']
+        // return callback(null, origin);
+        return allowedOrigins.indexOf(origin) !== -1 ? callback(null, true) : callback(new Error('Not allowed by CORS'));
+    },
+
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    allowedHeaders: 'Content-Type,Authorization',
+    credentials: true
+}));
+
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser()); // Middleware to parse cookies
+app.use(customResponse); // Custom response middleware
+app.use(jsonErrorHandler); // Middleware for handling JSON errors
 
-// MongoDB Connection
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/roommate')
-.then(() => console.log('MongoDB connected'))
-.catch(err => console.log('MongoDB connection error:', err));
+connectToDatabase();
 
-// Routes
-app.get('/', (req, res) => {
-    res.json({ message: 'Welcome to Room-Mate API' });
-});
-// Example API endpoint
-app.get('/api/health', (req, res) => {
-    res.json({ status: 'Server is running' });
-});
+app.use(routes);
 
-// Error handling middleware
-app.use((err, req, res, next) => {
-    console.error(err.stack);
-    res.status(500).json({ error: 'Something went wrong!' });
-});
+app.use(globalErrorHandler); // Global error handler for unhandled errors
 
-// Start server
-const PORT = process.env.PORT || 5000;
+
+
 app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+
+    console.log(`Server is running on port ${PORT}`);
+    logger.info('App started');
+
 });
